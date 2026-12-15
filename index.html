@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>冒险岛测谎监测器 V6</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="app">
+  <header>
+    <div>
+      <div class="eyebrow">MAPLE STORY · WEB TOOL</div>
+      <h1>测谎仪监测器 <small>V6</small></h1>
+      <p class="sub">全画面图像模板匹配 · 浏览器语音提醒</p>
+    </div>
+    <span class="tag">GitHub Pages</span>
+  </header>
+
+  <section class="panel">
+    <div class="section-title"><span>01</span><h2>游戏画面</h2></div>
+    <p class="hint">选择冒险岛游戏窗口或整个屏幕。现在对捕获到的完整画面进行图像匹配，不做任何裁剪。</p>
+    <div class="actions">
+      <button id="startBtn" class="primary">选择游戏画面并开始</button>
+      <button id="stopBtn" disabled>停止监测</button>
+    </div>
+    <div class="status-row">
+      <i id="statusDot" class="dot"></i>
+      <span id="statusText">尚未开始</span>
+      <span id="fpsText" class="muted"></span>
+    </div>
+    <div id="videoStage"><video id="video" autoplay muted playsinline></video></div>
+    <canvas id="workCanvas" hidden></canvas>
+  </section>
+
+  <section class="panel">
+    <div class="section-title"><span>02</span><h2>图像模板匹配</h2></div>
+    <div class="inline-options">
+      <label class="check"><input id="imageEnabled" type="checkbox" checked> 启用图像匹配</label>
+      <label>匹配阈值 <strong id="thresholdValue">0.88</strong><input id="threshold" type="range" min="0.65" max="0.98" step="0.01" value="0.88"></label>
+    </div>
+    <div id="templateList" class="template-list"></div>
+    <p class="hint">将目标图片放入 <code>assets/templates/</code>，并在根目录 <code>config.js</code> 中登记。所有模板都会在完整捕获画面中搜索。</p>
+  </section>
+
+  <section class="panel">
+    <div class="section-title"><span>03</span><h2>语音与记录</h2></div>
+    <div class="inline-options">
+      <label class="check"><input id="voiceEnabled" type="checkbox" checked> 命中时语音播报</label>
+      <label>播报内容 <input id="voiceText" value="检测到测谎仪，请注意处理。" maxlength="80"></label>
+    </div>
+    <div class="actions">
+      <button id="testVoiceBtn">测试语音</button>
+      <button id="clearLogBtn">清空记录</button>
+    </div>
+    <div id="log" class="log"><div class="empty">暂无检测记录</div></div>
+  </section>
+
+  <footer>纯静态网页，无 OCR、无关键词判断、无画面裁剪。屏幕捕获需要 HTTPS。图像匹配采用轻量采样算法，识别效果需根据实际模板和画面调整阈值。</footer>
+</main>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

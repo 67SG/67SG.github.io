@@ -1,1 +1,1 @@
-# 67SG.github.io
+把目标图片放在此目录，并在根目录 config.js 的 TARGET_IMAGES 数组中登记路径。
