@@ -22,7 +22,7 @@
       padding: 20px;
       line-height: 1.5;
     }
-    .container { max-width: 1100px; margin: 0 auto; }
+    .container { max-width: 1200px; margin: 0 auto; }
     header {
       display: flex; justify-content: space-between; align-items: center;
       margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid var(--border);
@@ -37,7 +37,7 @@
 
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 
-    .grid { display: grid; grid-template-columns: 380px 1fr; gap: 20px; }
+    .grid { display: grid; grid-template-columns: 350px 1fr; gap: 20px; }
     @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
 
     .card {
@@ -77,8 +77,15 @@
     .target-item .name { font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .target-item .score { font-size: 0.75rem; color: #64748b; font-weight: bold; }
 
+    .preview-wrapper {
+      position: relative; background: #0f172a; border-radius: 8px;
+      overflow: hidden; min-height: 360px; display: flex; align-items: center; justify-content: center;
+    }
+    canvas#monitorCanvas { max-width: 100%; max-height: 600px; display: block; }
+    .placeholder-text { color: #94a3b8; font-size: 0.95rem; }
+
     .log-box {
-      height: 360px; overflow-y: auto; background: #0f172a; color: #e2e8f0;
+      height: 180px; overflow-y: auto; background: #0f172a; color: #e2e8f0;
       padding: 12px; border-radius: 6px; font-family: monospace; font-size: 0.85rem;
     }
     .log-entry { margin-bottom: 4px; }
@@ -139,6 +146,14 @@
 
     <div>
       <div class="card">
+        <h2>实时监控画面 (匹配成功将用红框标出)</h2>
+        <div class="preview-wrapper">
+          <span id="placeholderText" class="placeholder-text">请先点击左侧「选择监控窗口」</span>
+          <canvas id="monitorCanvas" style="display:none;"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
           <h2 style="margin:0;">监控日志</h2>
           <button id="clearLogBtn" class="btn-outline" style="padding:4px 10px; font-size:0.8rem;">清空日志</button>
@@ -149,9 +164,7 @@
   </div>
 </div>
 
-<!-- 隐藏元素：仅在后台抓帧取像素，不渲染主画面预览 -->
 <video id="sourceVideo" autoplay muted playsinline style="display:none;"></video>
-<canvas id="captureCanvas" style="display:none;"></canvas>
 
 <script>
   // ==========================================
@@ -176,9 +189,10 @@
   const cooldownInput = document.getElementById('cooldownInput');
   const reloadTargetsBtn = document.getElementById('reloadTargetsBtn');
   const targetListEl = document.getElementById('targetList');
-  const captureCanvas = document.getElementById('captureCanvas');
-  const ctx = captureCanvas.getContext('2d', { willReadFrequently: true });
+  const monitorCanvas = document.getElementById('monitorCanvas');
+  const ctx = monitorCanvas.getContext('2d', { willReadFrequently: true });
   const sourceVideo = document.getElementById('sourceVideo');
+  const placeholderText = document.getElementById('placeholderText');
   const statusBadge = document.getElementById('statusBadge');
   const logBox = document.getElementById('logBox');
 
@@ -279,18 +293,31 @@
       sourceVideo.srcObject = mediaStream;
       await sourceVideo.play();
 
+      placeholderText.style.display = 'none';
+      monitorCanvas.style.display = 'block';
       toggleMonitorBtn.disabled = false;
-      addLog('已成功绑定监控窗口画面（后台静默识别，不显示主预览）', 'info');
+      addLog('已成功绑定监控窗口画面', 'info');
 
       mediaStream.getVideoTracks()[0].onended = () => {
         stopMonitoring();
+        placeholderText.style.display = 'block';
+        monitorCanvas.style.display = 'none';
         toggleMonitorBtn.disabled = true;
         addLog('窗口共享已断开', 'alert');
       };
+
+      drawPreviewFrame();
     } catch (err) {
       addLog('取消或无法获取窗口: ' + err.message, 'alert');
     }
   });
+
+  function drawPreviewFrame() {
+    if (!mediaStream || sourceVideo.videoWidth === 0) return;
+    monitorCanvas.width = sourceVideo.videoWidth;
+    monitorCanvas.height = sourceVideo.videoHeight;
+    ctx.drawImage(sourceVideo, 0, 0);
+  }
 
   function toGrayscale(rgba) {
     const gray = new Uint8Array(rgba.length / 4);
@@ -366,10 +393,8 @@
     if (sourceVideo.videoWidth > 0 && targets.length > 0) {
       const w = sourceVideo.videoWidth;
       const h = sourceVideo.videoHeight;
-      if (captureCanvas.width !== w || captureCanvas.height !== h) {
-        captureCanvas.width = w;
-        captureCanvas.height = h;
-      }
+      monitorCanvas.width = w;
+      monitorCanvas.height = h;
       ctx.drawImage(sourceVideo, 0, 0, w, h);
 
       const frameData = ctx.getImageData(0, 0, w, h);
@@ -399,6 +424,17 @@
       }
 
       if (matchedTarget) {
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(matchResult.x, matchResult.y, matchedTarget.width, matchedTarget.height);
+        ctx.fillStyle = '#dc2626';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(
+          `${matchedTarget.name} (${(matchResult.score * 100).toFixed(1)}%)`,
+          matchResult.x,
+          Math.max(20, matchResult.y - 6)
+        );
+
         triggerAlert(matchedTarget.name, matchResult.score);
       } else {
         statusBadge.textContent = '监控中...';
@@ -429,6 +465,7 @@
     }
   }
 
+  // 语音播报“测谎了”一遍
   function speakAlertOnce() {
     if (!('speechSynthesis' in window)) {
       addLog('当前浏览器不支持语音合成 speechSynthesis', 'alert');
