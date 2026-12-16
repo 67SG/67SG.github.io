@@ -1,64 +1,535 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>冒险岛测谎监测器 V6</title>
-  <link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>窗口画面图像监控报警器</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.5rem; }
+    .badge {
+      padding: 4px 10px; border-radius: 999px; font-size: 0.85rem; font-weight: 600;
+      background: #e2e8f0; color: #475569;
+    }
+    .badge.running { background: #dcfce7; color: var(--success); }
+    .badge.alert { background: #fee2e2; color: var(--danger); animation: pulse 0.8s infinite; }
+
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .grid { display: grid; grid-template-columns: 350px 1fr; gap: 20px; }
+    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      margin-bottom: 20px;
+    }
+    .card h2 { font-size: 1.1rem; margin-bottom: 12px; border-left: 4px solid var(--primary); padding-left: 8px; }
+
+    .control-group { margin-bottom: 14px; }
+    label { display: block; font-size: 0.9rem; font-weight: 600; margin-bottom: 5px; }
+    input[type="number"], input[type="range"] {
+      width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 6px;
+    }
+    .btn-group { display: flex; gap: 10px; flex-wrap: wrap; }
+    button {
+      padding: 10px 16px; border: none; border-radius: 6px; font-weight: 600;
+      cursor: pointer; transition: 0.2s; font-size: 0.9rem;
+    }
+    .btn-primary { background: var(--primary); color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-success { background: var(--success); color: white; }
+    .btn-danger { background: var(--danger); color: white; }
+    .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .target-list {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+      gap: 10px; margin-top: 10px;
+    }
+    .target-item {
+      position: relative; border: 1px solid var(--border); border-radius: 6px;
+      padding: 6px; text-align: center; background: #f1f5f9;
+    }
+    .target-item.matched { border: 2px solid var(--danger); background: #fee2e2; }
+    .target-item img { max-width: 100%; max-height: 70px; object-fit: contain; display: block; margin: 0 auto 4px; }
+    .target-item .name { font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .target-item .score { font-size: 0.75rem; color: #64748b; font-weight: bold; }
+
+    .preview-wrapper {
+      position: relative; background: #0f172a; border-radius: 8px;
+      overflow: hidden; min-height: 360px; display: flex; align-items: center; justify-content: center;
+    }
+    canvas#monitorCanvas { max-width: 100%; max-height: 600px; display: block; }
+    .placeholder-text { color: #94a3b8; font-size: 0.95rem; }
+
+    .log-box {
+      height: 180px; overflow-y: auto; background: #0f172a; color: #e2e8f0;
+      padding: 12px; border-radius: 6px; font-family: monospace; font-size: 0.85rem;
+    }
+    .log-entry { margin-bottom: 4px; }
+    .log-entry.alert { color: #f87171; font-weight: bold; }
+    .log-entry.info { color: #38bdf8; }
+    .hint { font-size: 0.8rem; color: #64748b; margin-top: 6px; }
+    code { background: #f1f5f9; padding: 2px 5px; border-radius: 4px; }
+  </style>
 </head>
 <body>
-<main class="app">
+
+<div class="container">
   <header>
-    <div>
-      <div class="eyebrow">MAPLE STORY · WEB TOOL</div>
-      <h1>测谎仪监测器 <small>V6</small></h1>
-      <p class="sub">全画面图像模板匹配 · 浏览器语音提醒</p>
-    </div>
-    <span class="tag">GitHub Pages</span>
+    <h1>🖥️ 窗口画面图像监控报警器</h1>
+    <span id="statusBadge" class="badge">未启动</span>
   </header>
 
-  <section class="panel">
-    <div class="section-title"><span>01</span><h2>游戏画面</h2></div>
-    <p class="hint">选择冒险岛游戏窗口或整个屏幕。现在对捕获到的完整画面进行图像匹配，不做任何裁剪。</p>
-    <div class="actions">
-      <button id="startBtn" class="primary">选择游戏画面并开始</button>
-      <button id="stopBtn" disabled>停止监测</button>
-    </div>
-    <div class="status-row">
-      <i id="statusDot" class="dot"></i>
-      <span id="statusText">尚未开始</span>
-      <span id="fpsText" class="muted"></span>
-    </div>
-    <div id="videoStage"><video id="video" autoplay muted playsinline></video></div>
-    <canvas id="workCanvas" hidden></canvas>
-  </section>
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>1. 窗口与监控控制</h2>
+        <div class="btn-group" style="margin-bottom: 14px;">
+          <button id="selectWindowBtn" class="btn-primary">选择监控窗口</button>
+          <button id="toggleMonitorBtn" class="btn-success" disabled>开始监控</button>
+        </div>
 
-  <section class="panel">
-    <div class="section-title"><span>02</span><h2>图像模板匹配</h2></div>
-    <div class="inline-options">
-      <label class="check"><input id="imageEnabled" type="checkbox" checked> 启用图像匹配</label>
-      <label>匹配阈值 <strong id="thresholdValue">0.88</strong><input id="threshold" type="range" min="0.65" max="0.98" step="0.01" value="0.88"></label>
-    </div>
-    <div id="templateList" class="template-list"></div>
-    <p class="hint">将目标图片放入 <code>assets/templates/</code>，并在根目录 <code>config.js</code> 中登记。所有模板都会在完整捕获画面中搜索。</p>
-  </section>
+        <div class="control-group">
+          <label for="intervalInput">检测间隔 (毫秒 ms)：</label>
+          <input type="number" id="intervalInput" value="300" min="50" max="10000" step="50">
+        </div>
 
-  <section class="panel">
-    <div class="section-title"><span>03</span><h2>语音与记录</h2></div>
-    <div class="inline-options">
-      <label class="check"><input id="voiceEnabled" type="checkbox" checked> 命中时语音播报</label>
-      <label>播报内容 <input id="voiceText" value="检测到测谎仪，请注意处理。" maxlength="80"></label>
-    </div>
-    <div class="actions">
-      <button id="testVoiceBtn">测试语音</button>
-      <button id="clearLogBtn">清空记录</button>
-    </div>
-    <div id="log" class="log"><div class="empty">暂无检测记录</div></div>
-  </section>
+        <div class="control-group">
+          <label for="thresholdInput">匹配相似度阈值：<span id="thresholdVal">85</span>%</label>
+          <input type="range" id="thresholdInput" min="50" max="99" value="85">
+        </div>
 
-  <footer>纯静态网页，无 OCR、无关键词判断、无画面裁剪。屏幕捕获需要 HTTPS。图像匹配采用轻量采样算法，识别效果需根据实际模板和画面调整阈值。</footer>
-</main>
-<script src="config.js"></script>
-<script src="app.js"></script>
+        <div class="control-group">
+          <label for="cooldownInput">报警冷却时间 (秒)：</label>
+          <input type="number" id="cooldownInput" value="3" min="0" max="60" step="1">
+          <div class="hint">触发一次报警后，间隔几秒允许再次报警</div>
+        </div>
+
+        <div class="btn-group">
+          <button id="testSoundBtn" class="btn-outline">🔊 测试语音(“测谎了”x3)</button>
+          <button id="reqNotifyBtn" class="btn-outline">🔔 开启桌面通知</button>
+          <button id="reloadTargetsBtn" class="btn-outline">🔄 重新加载目录图片</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>2. 预设目标图片 (目录: targets/)</h2>
+        <div class="hint">
+          请将图片放入仓库的 <code>./targets/</code> 文件夹，并在代码 <code>TARGET_IMAGES</code> 中配置文件名。
+        </div>
+        <div id="targetList" class="target-list"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <h2>实时监控画面 (匹配成功将用红框标出)</h2>
+        <div class="preview-wrapper">
+          <span id="placeholderText" class="placeholder-text">请先点击左侧「选择监控窗口」</span>
+          <canvas id="monitorCanvas" style="display:none;"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h2 style="margin:0;">监控日志</h2>
+          <button id="clearLogBtn" class="btn-outline" style="padding:4px 10px; font-size:0.8rem;">清空日志</button>
+        </div>
+        <div id="logBox" class="log-box"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<video id="sourceVideo" autoplay muted playsinline style="display:none;"></video>
+
+<script>
+  // ==========================================
+  // 【配置区】目标图片存放目录与文件名列表
+  // 图片请放在与 index.html 同级的 targets/ 目录下
+  // ==========================================
+  const TARGET_DIR = './targets/';
+  const TARGET_IMAGES = [
+    '1.png',
+    '2.png',
+    '3.png'
+  ];
+
+  // DOM 元素
+  const selectWindowBtn = document.getElementById('selectWindowBtn');
+  const toggleMonitorBtn = document.getElementById('toggleMonitorBtn');
+  const intervalInput = document.getElementById('intervalInput');
+  const thresholdInput = document.getElementById('thresholdInput');
+  const thresholdVal = document.getElementById('thresholdVal');
+  const cooldownInput = document.getElementById('cooldownInput');
+  const reloadTargetsBtn = document.getElementById('reloadTargetsBtn');
+  const targetListEl = document.getElementById('targetList');
+  const monitorCanvas = document.getElementById('monitorCanvas');
+  const ctx = monitorCanvas.getContext('2d', { willReadFrequently: true });
+  const sourceVideo = document.getElementById('sourceVideo');
+  const placeholderText = document.getElementById('placeholderText');
+  const statusBadge = document.getElementById('statusBadge');
+  const logBox = document.getElementById('logBox');
+
+  // 状态变量
+  let mediaStream = null;
+  let isMonitoring = false;
+  let monitorTimer = null;
+  let targets = []; // { id, name, width, height, grayData, imgSrc }
+  let lastAlertTime = 0;
+
+  function addLog(msg, type = '') {
+    const now = new Date();
+    const time = now.toLocaleTimeString('zh-CN', { hour12: false }) + '.' + String(now.getMilliseconds()).padStart(3, '0');
+    const div = document.createElement('div');
+    div.className = `log-entry ${type}`;
+    div.textContent = `[${time}] ${msg}`;
+    logBox.appendChild(div);
+    logBox.scrollTop = logBox.scrollHeight;
+  }
+
+  thresholdInput.addEventListener('input', () => {
+    thresholdVal.textContent = thresholdInput.value;
+  });
+
+  // 1. 从仓库 ./targets/ 目录自动加载预设图片
+  async function loadPresetTargets() {
+    targets = [];
+    targetListEl.innerHTML = '';
+
+    for (const fileName of TARGET_IMAGES) {
+      const url = TARGET_DIR + fileName;
+      try {
+        await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => {
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = img.width;
+            offCanvas.height = img.height;
+            const offCtx = offCanvas.getContext('2d');
+            offCtx.drawImage(img, 0, 0);
+            const imgData = offCtx.getImageData(0, 0, img.width, img.height);
+            const grayData = toGrayscale(imgData.data);
+
+            targets.push({
+              id: encodeURIComponent(fileName),
+              name: fileName,
+              width: img.width,
+              height: img.height,
+              grayData,
+              imgSrc: url
+            });
+            resolve();
+          };
+          img.onerror = () => reject(new Error(`加载失败: ${url}`));
+          img.src = `${url}?t=${Date.now()}`;
+        });
+        addLog(`已加载目标图片: ${url}`, 'info');
+      } catch (err) {
+        addLog(`跳过 ${url}（请确认文件是否存在于仓库 targets/ 目录）`, 'alert');
+      }
+    }
+
+    renderTargets();
+  }
+
+  function renderTargets() {
+    targetListEl.innerHTML = '';
+    if (targets.length === 0) {
+      targetListEl.innerHTML = '<div class="hint">未加载到任何目标图片，请检查 targets/ 目录与文件名配置。</div>';
+      return;
+    }
+
+    targets.forEach(t => {
+      const div = document.createElement('div');
+      div.className = 'target-item';
+      div.id = `target-${t.id}`;
+      div.innerHTML = `
+        <img src="${t.imgSrc}" alt="${t.name}">
+        <div class="name" title="${t.name}">${t.name}</div>
+        <div class="score" id="score-${t.id}">待检测</div>
+      `;
+      targetListEl.appendChild(div);
+    });
+  }
+
+  // 2. 选择监控窗口
+  selectWindowBtn.addEventListener('click', async () => {
+    try {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+      }
+      mediaStream = await navigator.mediaDevices.getDisplayMedia({
+        video: { cursor: 'never' },
+        audio: false
+      });
+
+      sourceVideo.srcObject = mediaStream;
+      await sourceVideo.play();
+
+      placeholderText.style.display = 'none';
+      monitorCanvas.style.display = 'block';
+      toggleMonitorBtn.disabled = false;
+      addLog('已成功绑定监控窗口画面', 'info');
+
+      mediaStream.getVideoTracks()[0].onended = () => {
+        stopMonitoring();
+        placeholderText.style.display = 'block';
+        monitorCanvas.style.display = 'none';
+        toggleMonitorBtn.disabled = true;
+        addLog('窗口共享已断开', 'alert');
+      };
+
+      drawPreviewFrame();
+    } catch (err) {
+      addLog('取消或无法获取窗口: ' + err.message, 'alert');
+    }
+  });
+
+  function drawPreviewFrame() {
+    if (!mediaStream || sourceVideo.videoWidth === 0) return;
+    monitorCanvas.width = sourceVideo.videoWidth;
+    monitorCanvas.height = sourceVideo.videoHeight;
+    ctx.drawImage(sourceVideo, 0, 0);
+  }
+
+  function toGrayscale(rgba) {
+    const gray = new Uint8Array(rgba.length / 4);
+    for (let i = 0, j = 0; i < rgba.length; i += 4, j++) {
+      gray[j] = (rgba[i] * 77 + rgba[i + 1] * 150 + rgba[i + 2] * 29) >> 8;
+    }
+    return gray;
+  }
+
+  function findTemplate(srcGray, srcW, srcH, tplGray, tplW, tplH, threshold) {
+    if (tplW > srcW || tplH > srcH) return { score: 0, x: 0, y: 0 };
+
+    let bestScore = 0;
+    let bestX = 0;
+    let bestY = 0;
+
+    const step = Math.max(2, Math.floor(Math.min(tplW, tplH) / 10));
+    const sampleStep = Math.max(1, Math.floor(Math.min(tplW, tplH) / 12));
+
+    for (let y = 0; y <= srcH - tplH; y += step) {
+      for (let x = 0; x <= srcW - tplW; x += step) {
+        const score = calcSimilarity(srcGray, srcW, tplGray, tplW, tplH, x, y, sampleStep);
+        if (score > bestScore) {
+          bestScore = score;
+          bestX = x;
+          bestY = y;
+        }
+      }
+    }
+
+    if (bestScore >= threshold - 0.15) {
+      const startY = Math.max(0, bestY - step);
+      const endY = Math.min(srcH - tplH, bestY + step);
+      const startX = Math.max(0, bestX - step);
+      const endX = Math.min(srcW - tplW, bestX + step);
+
+      for (let y = startY; y <= endY; y++) {
+        for (let x = startX; x <= endX; x++) {
+          const score = calcSimilarity(srcGray, srcW, tplGray, tplW, tplH, x, y, 2);
+          if (score > bestScore) {
+            bestScore = score;
+            bestX = x;
+            bestY = y;
+          }
+        }
+      }
+    }
+
+    return { score: bestScore, x: bestX, y: bestY };
+  }
+
+  function calcSimilarity(srcGray, srcW, tplGray, tplW, tplH, offsetX, offsetY, stride) {
+    let diffSum = 0;
+    let count = 0;
+    for (let ty = 0; ty < tplH; ty += stride) {
+      const srcRowOffset = (offsetY + ty) * srcW + offsetX;
+      const tplRowOffset = ty * tplW;
+      for (let tx = 0; tx < tplW; tx += stride) {
+        const diff = srcGray[srcRowOffset + tx] - tplGray[tplRowOffset + tx];
+        diffSum += diff < 0 ? -diff : diff;
+        count++;
+      }
+    }
+    return 1 - (diffSum / (count * 255));
+  }
+
+  function runDetection() {
+    if (!isMonitoring) return;
+
+    const interval = Math.max(50, parseInt(intervalInput.value, 10) || 300);
+    const threshold = (parseInt(thresholdInput.value, 10) || 85) / 100;
+
+    if (sourceVideo.videoWidth > 0 && targets.length > 0) {
+      const w = sourceVideo.videoWidth;
+      const h = sourceVideo.videoHeight;
+      monitorCanvas.width = w;
+      monitorCanvas.height = h;
+      ctx.drawImage(sourceVideo, 0, 0, w, h);
+
+      const frameData = ctx.getImageData(0, 0, w, h);
+      const srcGray = toGrayscale(frameData.data);
+
+      let matchedTarget = null;
+      let matchResult = null;
+
+      for (const target of targets) {
+        const res = findTemplate(srcGray, w, h, target.grayData, target.width, target.height, threshold);
+        const scoreEl = document.getElementById(`score-${target.id}`);
+        const cardEl = document.getElementById(`target-${target.id}`);
+
+        if (scoreEl) scoreEl.textContent = `相似度: ${(res.score * 100).toFixed(1)}%`;
+
+        if (res.score >= threshold) {
+          if (cardEl) cardEl.classList.add('matched');
+          if (!matchedTarget) {
+            matchedTarget = target;
+            matchResult = res;
+          }
+        } else {
+          if (cardEl) cardEl.classList.remove('matched');
+        }
+      }
+
+      if (matchedTarget) {
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(matchResult.x, matchResult.y, matchedTarget.width, matchedTarget.height);
+        ctx.fillStyle = '#dc2626';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(
+          `${matchedTarget.name} (${(matchResult.score * 100).toFixed(1)}%)`,
+          matchResult.x,
+          Math.max(20, matchResult.y - 6)
+        );
+
+        triggerAlert(matchedTarget.name, matchResult.score);
+      } else {
+        statusBadge.textContent = '监控中...';
+        statusBadge.className = 'badge running';
+      }
+    }
+
+    monitorTimer = setTimeout(runDetection, interval);
+  }
+
+  function triggerAlert(targetName, score) {
+    const now = Date.now();
+    const cooldownMs = (parseFloat(cooldownInput.value) || 0) * 1000;
+
+    statusBadge.textContent = `⚠️ 匹配成功: ${targetName}`;
+    statusBadge.className = 'badge alert';
+
+    if (now - lastAlertTime >= cooldownMs) {
+      lastAlertTime = now;
+      speakAlertThreeTimes();
+      addLog(`🚨 报警触发！匹配到 [${targetName}]，相似度 ${(score * 100).toFixed(1)}% -> 播报“测谎了”x3`, 'alert');
+
+      if (Notification.permission === 'granted') {
+        new Notification('监控报警触发！', {
+          body: `检测到目标图片：${targetName}（测谎了）`
+        });
+      }
+    }
+  }
+
+  // 语音播报“测谎了”重复三遍
+  function speakAlertThreeTimes() {
+    if (!('speechSynthesis' in window)) {
+      addLog('当前浏览器不支持语音合成 speechSynthesis', 'alert');
+      return;
+    }
+
+    // 取消可能正在排队的旧语音，避免堆积
+    window.speechSynthesis.cancel();
+
+    for (let i = 0; i < 3; i++) {
+      const utter = new SpeechSynthesisUtterance('测谎了');
+      utter.lang = 'zh-CN';
+      utter.rate = 1.05;
+      utter.pitch = 1.0;
+      utter.volume = 1.0;
+      window.speechSynthesis.speak(utter);
+    }
+  }
+
+  toggleMonitorBtn.addEventListener('click', () => {
+    if (isMonitoring) {
+      stopMonitoring();
+    } else {
+      if (targets.length === 0) {
+        alert('未检测到可用的目标图片，请先将图片放入仓库 targets/ 目录并配置文件名！');
+        return;
+      }
+      isMonitoring = true;
+      toggleMonitorBtn.textContent = '停止监控';
+      toggleMonitorBtn.className = 'btn-danger';
+      statusBadge.textContent = '监控中...';
+      statusBadge.className = 'badge running';
+      addLog(`开始持续监控，间隔 ${intervalInput.value}ms`, 'info');
+      runDetection();
+    }
+  });
+
+  function stopMonitoring() {
+    isMonitoring = false;
+    clearTimeout(monitorTimer);
+    toggleMonitorBtn.textContent = '开始监控';
+    toggleMonitorBtn.className = 'btn-success';
+    statusBadge.textContent = '已停止';
+    statusBadge.className = 'badge';
+    addLog('已停止监控');
+  }
+
+  document.getElementById('testSoundBtn').addEventListener('click', () => {
+    speakAlertThreeTimes();
+    addLog('测试播报语音：“测谎了”（重复3遍）', 'info');
+  });
+
+  document.getElementById('reqNotifyBtn').addEventListener('click', async () => {
+    const perm = await Notification.requestPermission();
+    addLog(`桌面通知权限状态: ${perm}`, 'info');
+  });
+
+  reloadTargetsBtn.addEventListener('click', () => {
+    addLog('正在重新加载 targets/ 目录图片...', 'info');
+    loadPresetTargets();
+  });
+
+  document.getElementById('clearLogBtn').addEventListener('click', () => {
+    logBox.innerHTML = '';
+  });
+
+  // 页面加载时自动读取预设图片
+  loadPresetTargets();
+</script>
 </body>
 </html>
