@@ -138,7 +138,7 @@
       <div class="card">
         <h2>2. 预设目标图片 (目录: targets/)</h2>
         <div class="hint">
-          请将图片放入仓库的 <code>./targets/</code> 文件夹，并在代码 <code>TARGET_IMAGES</code> 中配置文件名。
+          请将图片放入仓库的 <code>./targets/</code> 文件夹，并在代码 <code>TARGET_IMAGES</code> 中配置文件名（默认 5 张）。
         </div>
         <div id="targetList" class="target-list"></div>
       </div>
@@ -168,7 +168,7 @@
 
 <script>
   // ==========================================
-  // 【配置区】目标图片存放目录与文件名列表
+  // 【配置区】目标图片存放目录与文件名列表（默认 5 张）
   // 图片请放在与 index.html 同级的 targets/ 目录下
   // ==========================================
   const TARGET_DIR = './targets/';
@@ -178,7 +178,6 @@
     '3.png',
     '4.png',
     '5.png'
-    
   ];
 
   // DOM 元素
@@ -401,9 +400,16 @@
       const frameData = ctx.getImageData(0, 0, w, h);
       const srcGray = toGrayscale(frameData.data);
 
+      // 重置上一轮高亮与状态
+      targets.forEach(t => {
+        const cardEl = document.getElementById(`target-${t.id}`);
+        if (cardEl) cardEl.classList.remove('matched');
+      });
+
       let matchedTarget = null;
       let matchResult = null;
 
+      // 匹配到一张即停止继续匹配其他图片
       for (const target of targets) {
         const res = findTemplate(srcGray, w, h, target.grayData, target.width, target.height, threshold);
         const scoreEl = document.getElementById(`score-${target.id}`);
@@ -413,12 +419,9 @@
 
         if (res.score >= threshold) {
           if (cardEl) cardEl.classList.add('matched');
-          if (!matchedTarget) {
-            matchedTarget = target;
-            matchResult = res;
-          }
-        } else {
-          if (cardEl) cardEl.classList.remove('matched');
+          matchedTarget = target;
+          matchResult = res;
+          break;
         }
       }
 
@@ -454,7 +457,7 @@
     if (now - lastAlertTime >= cooldownMs) {
       lastAlertTime = now;
       speakAlertThreeTimes();
-      addLog(`🚨 报警触发！匹配到 [${targetName}]，相似度 ${(score * 100).toFixed(1)}% -> 播报“测谎了”x3`, 'alert');
+      addLog(`🚨 报警触发！匹配到 [${targetName}]，相似度 ${(score * 100).toFixed(1)}%（已跳过后续图片）-> 播报“测谎了”x3`, 'alert');
 
       if (Notification.permission === 'granted') {
         new Notification('监控报警触发！', {
@@ -464,14 +467,12 @@
     }
   }
 
-  // 语音播报“测谎了”重复三遍
   function speakAlertThreeTimes() {
     if (!('speechSynthesis' in window)) {
       addLog('当前浏览器不支持语音合成 speechSynthesis', 'alert');
       return;
     }
 
-    // 取消可能正在排队的旧语音，避免堆积
     window.speechSynthesis.cancel();
 
     for (let i = 0; i < 3; i++) {
@@ -531,7 +532,6 @@
     logBox.innerHTML = '';
   });
 
-  // 页面加载时自动读取预设图片
   loadPresetTargets();
 </script>
 </body>
