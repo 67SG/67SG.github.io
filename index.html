@@ -129,7 +129,7 @@
         </div>
 
         <div class="btn-group">
-          <button id="testSoundBtn" class="btn-outline">🔊 测试语音(“测谎了”x3)</button>
+          <button id="testSoundBtn" class="btn-outline">🔊 测试语音(“测谎了”)</button>
           <button id="reqNotifyBtn" class="btn-outline">🔔 开启桌面通知</button>
           <button id="reloadTargetsBtn" class="btn-outline">🔄 重新加载目录图片</button>
         </div>
@@ -400,7 +400,6 @@
       const frameData = ctx.getImageData(0, 0, w, h);
       const srcGray = toGrayscale(frameData.data);
 
-      // 重置上一轮高亮与状态
       targets.forEach(t => {
         const cardEl = document.getElementById(`target-${t.id}`);
         if (cardEl) cardEl.classList.remove('matched');
@@ -409,7 +408,6 @@
       let matchedTarget = null;
       let matchResult = null;
 
-      // 匹配到一张即停止继续匹配其他图片
       for (const target of targets) {
         const res = findTemplate(srcGray, w, h, target.grayData, target.width, target.height, threshold);
         const scoreEl = document.getElementById(`score-${target.id}`);
@@ -456,8 +454,8 @@
 
     if (now - lastAlertTime >= cooldownMs) {
       lastAlertTime = now;
-      speakAlertThreeTimes();
-      addLog(`🚨 报警触发！匹配到 [${targetName}]，相似度 ${(score * 100).toFixed(1)}%（已跳过后续图片）-> 播报“测谎了”x3`, 'alert');
+      speakAlertOnce();
+      addLog(`🚨 报警触发！匹配到 [${targetName}]，相似度 ${(score * 100).toFixed(1)}% -> 播报“测谎了”`, 'alert');
 
       if (Notification.permission === 'granted') {
         new Notification('监控报警触发！', {
@@ -467,7 +465,8 @@
     }
   }
 
-  function speakAlertThreeTimes() {
+  // 语音播报“测谎了”一遍
+  function speakAlertOnce() {
     if (!('speechSynthesis' in window)) {
       addLog('当前浏览器不支持语音合成 speechSynthesis', 'alert');
       return;
@@ -475,14 +474,12 @@
 
     window.speechSynthesis.cancel();
 
-    for (let i = 0; i < 1; i++) {
-      const utter = new SpeechSynthesisUtterance('测谎了');
-      utter.lang = 'zh-CN';
-      utter.rate = 1.05;
-      utter.pitch = 1.0;
-      utter.volume = 1.0;
-      window.speechSynthesis.speak(utter);
-    }
+    const utter = new SpeechSynthesisUtterance('测谎了');
+    utter.lang = 'zh-CN';
+    utter.rate = 1.05;
+    utter.pitch = 1.0;
+    utter.volume = 1.0;
+    window.speechSynthesis.speak(utter);
   }
 
   toggleMonitorBtn.addEventListener('click', () => {
@@ -514,8 +511,8 @@
   }
 
   document.getElementById('testSoundBtn').addEventListener('click', () => {
-    speakAlertThreeTimes();
-    addLog('测试播报语音：“测谎了”（重复3遍）', 'info');
+    speakAlertOnce();
+    addLog('测试播报语音：“测谎了”', 'info');
   });
 
   document.getElementById('reqNotifyBtn').addEventListener('click', async () => {
